@@ -31,6 +31,18 @@ const INVARIANTS = [
   ['05', 'Monotonic per-tokenId nonces never reset across Term-Latch re-locks'],
 ] as const;
 
+const MAINNET_PROOFS = [
+  ['Deploy Ashlatch', '0x8062cf1ca80fa9836ff4e6d24c36c50110b20ba6abe88d22b81ac473b11fd061', 'Sourcify exact_match'],
+  ['Lock #104928 (Permanent Burn)', '0x20b19acb431175c0b5f26b3d5405a8d5ccae3892da7a40bbc31c57d6f0c85b5d', 'SLH-DSA-128s PoP'],
+  ['Harvest #104928 (Direct ML-DSA)', '0x754b183e75dc720f9a148fe48b4a66a08cc52039a6291fbd770c046124c7f331', 'ML-DSA-65'],
+  ['Harvest #104928 (Gasless /api/relay)', '0x5fb920665bc55940ff1a4525dd6ea4498091729f55c525da253639a51750e766', 'ML-DSA-65 Relay'],
+  ['Sweep Protocol Fee', '0x5643177b16b65e5410e2a985bc37171e9c3b4f4d4a145123d1f5db5053060057', 'SLH-DSA Treasury'],
+  ['Lock #104929 (Term-Latch)', '0x9efafd0e810008f894561165f7536c6cb89f059fac1520eab8b43569fdc46122', 'SLH-DSA-128s PoP'],
+  ['Rotate Harvest Key (#104929)', '0x7a9599105a3111cebc12c330325771e72ebd5f71c99b7b6c9df76ea40e77ba95', 'SLH-DSA-128s'],
+  ['Withdraw Expired (#104929)', '0x3281870679361ac860cf9cf71ed49a00bd013cc73abcc261ca65466317a78add', 'SLH-DSA-128s'],
+  ['Re-Lock 365d (Nonce 3)', '0x0fb46751a8a421ed4aad26fe620bb0e8f80b112880e59901e7442db1bef6d57a', 'SLH-DSA-128s'],
+] as const;
+
 export function App() {
   const [telemetry, setTelemetry] = useState<NetworkTelemetry | null>(null);
   const [account, setAccount] = useState<Address | null>(null);
@@ -289,6 +301,51 @@ export function App() {
                           rel="noreferrer"
                           className="text-[#2563EB] hover:text-[#1D4ED8]"
                           aria-label={`View ${label} on OKX Explorer`}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Verified Mainnet Execution Ledger */}
+              <div className="weir-card mt-6 overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F3F5] px-6 py-4">
+                  <span className="text-[13px] font-semibold text-[#0F1115]">
+                    Verified X Layer Mainnet Proof Ledger (USDG / WOKB 0.05%)
+                  </span>
+                  <a
+                    href={`https://repo.sourcify.dev/196/${ASHLATCH_ADDRESS}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 font-mono-tech text-[10px] font-medium text-[#059669] hover:underline"
+                  >
+                    Sourcify exact_match
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+                <div className="divide-y divide-[#F1F3F5]">
+                  {MAINNET_PROOFS.map(([label, txHash, algo]) => (
+                    <div
+                      key={txHash}
+                      className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 sm:flex-nowrap"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[12.5px] font-medium text-[#0F1115]">{label}</div>
+                        <div className="font-mono-tech text-[11px] text-[#5F6672]">{shortHex(txHash, 12, 10)}</div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <span className="rounded-full bg-[#F4F5F7] px-2.5 py-0.5 font-mono-tech text-[10px] text-[#475569]">
+                          {algo}
+                        </span>
+                        <a
+                          href={`${XLAYER_EXPLORER}/tx/${txHash}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[#2563EB] hover:text-[#1D4ED8]"
+                          aria-label={`View ${label} transaction on OKX Explorer`}
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>

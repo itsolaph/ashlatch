@@ -1,0 +1,75 @@
+{
+  "chainId": 196,
+  "ashlatch": "0x63A8DC78D2cF4b1740C8718D79773F37139CB45C",
+  "deployTx": "0x8062cf1ca80fa9836ff4e6d24c36c50110b20ba6abe88d22b81ac473b11fd061",
+  "sourcify": "https://repo.sourcify.dev/196/0x63A8DC78D2cF4b1740C8718D79773F37139CB45C",
+  "pool": {
+    "address": "0x5d7e3ad08b0c52e460787677b0632cd024df437c",
+    "pair": "USDG/WOKB",
+    "feeTier": "0.05%"
+  },
+  "freshHarvestRecipient": "0x46411F11e4C23eB5Ad765898C6aA4BBC78681a0d",
+  "txs": {
+    "lockPermanent": {
+      "hash": "0x20b19acb431175c0b5f26b3d5405a8d5ccae3892da7a40bbc31c57d6f0c85b5d",
+      "gasUsed": "524213",
+      "tokenId": "104928",
+      "precompile": "SLH-DSA-128s"
+    },
+    "harvestMlDsa": {
+      "hash": "0x754b183e75dc720f9a148fe48b4a66a08cc52039a6291fbd770c046124c7f331",
+      "gasUsed": "405923",
+      "tokenId": "104928",
+      "recipient": "0x46411F11e4C23eB5Ad765898C6aA4BBC78681a0d",
+      "precompile": "ML-DSA-65"
+    },
+    "treasurySweep": {
+      "hash": "0x5643177b16b65e5410e2a985bc37171e9c3b4f4d4a145123d1f5db5053060057",
+      "gasUsed": "337760",
+      "token": "0xe538905cf8410324e03A5A23C1c177a474D59b2b",
+      "amountRaw": "4615861",
+      "precompile": "SLH-DSA-128s"
+    },
+    "lockTermLatch": {
+      "hash": "0x9efafd0e810008f894561165f7536c6cb89f059fac1520eab8b43569fdc46122",
+      "gasUsed": "475570",
+      "tokenId": "104929",
+      "unlockTime": "1798764947",
+      "precompile": "SLH-DSA-128s"
+    },
+    "rotateHarvestKey": {
+      "hash": "0x7a9599105a3111cebc12c330325771e72ebd5f71c99b7b6c9df76ea40e77ba95",
+      "gasUsed": "337370",
+      "tokenId": "104929",
+      "precompile": "SLH-DSA-128s"
+    },
+    "withdrawTermLatch": {
+      "hash": "0x3281870679361ac860cf9cf71ed49a00bd013cc73abcc261ca65466317a78add",
+      "gasUsed": "337280",
+      "tokenId": "104929",
+      "precompile": "SLH-DSA-128s"
+    },
+    "relock365d": {
+      "hash": "0x0fb46751a8a421ed4aad26fe620bb0e8f80b112880e59901e7442db1bef6d57a",
+      "gasUsed": "458434",
+      "tokenId": "104929",
+      "nonceUsed": "3",
+      "unlockTime": "1830300960",
+      "precompile": "SLH-DSA-128s"
+    },
+    "gaslessRelayerHarvest": {
+      "hash": "0x5fb920665bc55940ff1a4525dd6ea4498091729f55c525da253639a51750e766",
+      "gasUsed": "353324",
+      "tokenId": "104928",
+      "recipient": "0x46411F11e4C23eB5Ad765898C6aA4BBC78681a0d",
+      "precompile": "ML-DSA-65",
+      "via": "POST /api/relay"
+    }
+  },
+  "positions": {
+    "burnTokenId": "104928",
+    "termTokenId": "104929"
+  },
+  "activeLockCount": "2",
+  "remainingRelayerOkb": "0.049273"
+}
