@@ -258,7 +258,10 @@ export function Workspace({ activeTab, onTabChange, account, onConnectWallet, co
           functionName: 'approve',
           args: [ASHLATCH_ADDRESS, tid],
         });
-        await publicClient.waitForTransactionReceipt({ hash: approveTx });
+        const approveReceipt = await publicClient.waitForTransactionReceipt({ hash: approveTx });
+        if (approveReceipt.status !== 'success') {
+          throw new Error('LP NFT approval transaction reverted on-chain.');
+        }
       }
 
       const nowSec = BigInt(Math.floor(Date.now() / 1000));
@@ -282,7 +285,10 @@ export function Workspace({ activeTab, onTabChange, account, onConnectWallet, co
         functionName: 'lock',
         args: [tid, unlockTime, keyBundle.slhDsa.publicKeyHex, keyBundle.mlDsa.publicKeyHash, deadline, slhPopSig],
       });
-      await publicClient.waitForTransactionReceipt({ hash: txHash });
+      const lockReceipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+      if (lockReceipt.status !== 'success') {
+        throw new Error(`Lock transaction reverted on-chain (${txHash}).`);
+      }
       setLockTxHash(txHash);
       setLockStatus('Position sealed on X Layer mainnet.');
       setLoadedBundle(keyBundle);
@@ -449,8 +455,8 @@ export function Workspace({ activeTab, onTabChange, account, onConnectWallet, co
           body: JSON.stringify(payload),
         });
         const json = await r.json();
-        if (!r.ok || !json.txHash) {
-          throw new Error(json.error || 'Relayer submission failed.');
+        if (!r.ok || !json.txHash || json.status !== 'success') {
+          throw new Error(json.error || 'Relayed transaction reverted or failed on-chain.');
         }
         setOpsTxHash(json.txHash);
         setOpsStatus('Relayed and confirmed on X Layer mainnet.');
@@ -511,7 +517,10 @@ export function Workspace({ activeTab, onTabChange, account, onConnectWallet, co
             args: [tid, payload.recipient as Address, BigInt(payload.deadline as string), payload.slhSig as Hex],
           });
         }
-        await publicClient.waitForTransactionReceipt({ hash: txHash });
+        const opReceipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+        if (opReceipt.status !== 'success') {
+          throw new Error(`Transaction reverted on-chain (${txHash}).`);
+        }
         setOpsTxHash(txHash);
         setOpsStatus('Confirmed on X Layer mainnet.');
       }

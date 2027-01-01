@@ -64,6 +64,12 @@ ashlatch/
 3. **Proof-of-possession on `lock()`:** Proves cold SLH-DSA key validity before custody transfers, bound to `msg.sender`, `block.chainid`, `address(this)`, `tokenId`, `nonce`, and `deadline`.
 4. **Defensive ERC-20 handling:** Balance-delta accounting handles fee-on-transfer and void-return tokens; independent `amount0Max` / `amount1Max` bounds prevent a paused token from blocking harvests of the paired asset; pull-based `protocolFees` prevents treasury DoS.
 5. **Non-resetting nonces:** Monotonic per-`tokenId` nonces persist across Term-Latch withdrawals and re-locks.
+6. **Hardened gasless relayer:** Sponsored `/api/relay` only subsidizes fee-bearing `harvest()` transactions (verified via `eth_call` simulation requiring `payout0 > 0 || payout1 > 0`), enforces per-position & daily gas ceilings, deduplicates concurrent in-flight sends per `tokenId`, and serializes wallet nonces. Cold-key maintenance (`rotateHarvestKey`, `extendLock`, `burnForever`, `withdraw`) is always broadcastable directly by any wallet without relayer sponsorship.
+
+## Known V1 Limitations & Threat Model
+
+- **Shared per-`tokenId` nonce between hot `harvest()` and cold `rotateHarvestKey()` (`Ashlatch.sol`):** On a chain with a public mempool, a compromised ML-DSA hot key could attempt to front-run a cold SLH-DSA rotation while uncollected fees > 0 exist. On X Layer, transactions go through a private sequencer with no public mempool front-running; V2 will isolate `coldNonces[tokenId]` from `harvestNonces[tokenId]`.
+- **Exact-amount `sweepProtocolFees()` digest:** Because the treasury SLH-DSA signature binds the exact accrued `protocolFees[token]` balance, a concurrent harvest in the same block causes the sweep to revert harmlessly (no funds at risk) until re-signed. V2 will bind a max/wildcard sweep amount.
 
 ## Reproducible Verification Steps
 
