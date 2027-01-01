@@ -15,11 +15,14 @@ const ASHLATCH_ADDRESS = process.env.ASHLATCH_ADDRESS || '0x63A8DC78D2cF4b1740C8
 const MAX_RELAY_GAS = BigInt(process.env.MAX_RELAY_GAS || '1200000');
 const MAX_GAS_PRICE_WEI = BigInt(process.env.MAX_GAS_PRICE_WEI || '5000000000'); // 5 gwei ceiling
 const MIN_RELAYER_RESERVE_WEI = BigInt(process.env.MIN_RELAYER_RESERVE_WEI || '5000000000000000'); // 0.005 OKB
+const MIN_HARVEST_PAYOUT_RAW = BigInt(process.env.MIN_HARVEST_PAYOUT_RAW || '1000'); // blocks 1-wei dust harvests
 const MAX_DAILY_RELAYS = Number(process.env.MAX_DAILY_RELAYS || '25');
 const MAX_DAILY_SPEND_WEI = BigInt(process.env.MAX_DAILY_SPEND_WEI || '5000000000000000'); // 0.005 OKB/day
 const ALLOW_COLD_RELAY = process.env.ALLOW_COLD_RELAY === '1';
+// Fail-closed allowlist by default on stateless serverless instances (prevents cross-instance drain)
+const DEFAULT_SERVERLESS_ALLOWLIST = process.env.ALLOW_PUBLIC_SERVERLESS_RELAY === '1' ? '' : '104928,104929';
 const ALLOWLIST_TOKEN_IDS = new Set(
-  (process.env.RELAY_ALLOWLIST_TOKEN_IDS || '')
+  (process.env.RELAY_ALLOWLIST_TOKEN_IDS ?? DEFAULT_SERVERLESS_ALLOWLIST)
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
@@ -106,7 +109,7 @@ const tokenHits = new Map();
 let dailyState = { day: new Date().toISOString().slice(0, 10), count: 0, spendWei: 0n };
 let sendChain = Promise.resolve();
 
-function checkTokenLimit(tokenIdStr) {
+function isTokenOverLimit(tokenIdStr) {
   const now = Date.now();
   const windowMs = 60 * 60 * 1000;
   for (const [k, v] of tokenHits.entries()) {
@@ -115,10 +118,14 @@ function checkTokenLimit(tokenIdStr) {
     else tokenHits.set(k, fresh);
   }
   const list = tokenHits.get(tokenIdStr) || [];
-  if (list.length >= 4) return false;
+  return list.length >= 4;
+}
+
+function recordTokenHit(tokenIdStr) {
+  const now = Date.now();
+  const list = (tokenHits.get(tokenIdStr) || []).filter((t) => now - t < 60 * 60 * 1000);
   list.push(now);
   tokenHits.set(tokenIdStr, list);
-  return true;
 }
 
 function refreshDailyBudget() {
@@ -275,18 +282,20 @@ export default async (req) => {
       }
 
       let tokenIdStr = null;
+      let acquiredFlight = false;
       try {
         const body = await req.json();
         const encoded = encodeAction(body);
         tokenIdStr = encoded.tokenIdStr;
 
-        if (!checkTokenLimit(tokenIdStr)) {
+        if (isTokenOverLimit(tokenIdStr)) {
           return jsonRes({ error: 'Per-position relay quota exceeded (4/hour). Submit directly via wallet.' }, 429);
         }
         if (inFlightTokens.has(tokenIdStr)) {
           return jsonRes({ error: 'A relay for this tokenId is already in flight.' }, 409);
         }
         inFlightTokens.add(tokenIdStr);
+        acquiredFlight = true;
 
         const result = await enqueueSend(async () => {
           refreshDailyBudget();
@@ -318,12 +327,16 @@ export default async (req) => {
               functionName: 'harvest',
               data: sim.data || '0x',
             });
-            if (payout0 === 0n && payout1 === 0n) {
-              throw Object.assign(new Error('No uncollected fees accrued for this harvest; sponsored relay skipped.'), {
-                httpStatus: 400,
-              });
+            if (payout0 < MIN_HARVEST_PAYOUT_RAW && payout1 < MIN_HARVEST_PAYOUT_RAW) {
+              throw Object.assign(
+                new Error(`Accrued harvest payout below minimum sponsored threshold (${MIN_HARVEST_PAYOUT_RAW.toString()} raw units).`),
+                { httpStatus: 400 },
+              );
             }
           }
+
+          // Count per-position quota only AFTER cryptographic PQ signature simulation succeeds
+          recordTokenHit(tokenIdStr);
 
           const gas = await publicClient.estimateGas({
             account: relayerAccount.address,
@@ -368,7 +381,7 @@ export default async (req) => {
         const status = Number(err?.httpStatus) || 400;
         return jsonRes({ error: err?.shortMessage || err?.message || 'Relay failed' }, status);
       } finally {
-        if (tokenIdStr !== null) inFlightTokens.delete(tokenIdStr);
+        if (acquiredFlight && tokenIdStr !== null) inFlightTokens.delete(tokenIdStr);
       }
     }
 

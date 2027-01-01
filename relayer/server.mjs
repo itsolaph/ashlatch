@@ -24,6 +24,7 @@ const RELAYER_PK = process.env.RELAYER_PRIVATE_KEY || process.env.BURNER_PRIVATE
 const MAX_RELAY_GAS = BigInt(process.env.MAX_RELAY_GAS || '1200000');
 const MAX_GAS_PRICE_WEI = BigInt(process.env.MAX_GAS_PRICE_WEI || '5000000000'); // 5 gwei ceiling
 const MIN_RELAYER_RESERVE_WEI = BigInt(process.env.MIN_RELAYER_RESERVE_WEI || '5000000000000000'); // 0.005 OKB
+const MIN_HARVEST_PAYOUT_RAW = BigInt(process.env.MIN_HARVEST_PAYOUT_RAW || '1000'); // blocks 1-wei dust harvests
 const MAX_DAILY_RELAYS = Number(process.env.MAX_DAILY_RELAYS || '25');
 const MAX_DAILY_SPEND_WEI = BigInt(process.env.MAX_DAILY_SPEND_WEI || '5000000000000000'); // 0.005 OKB/day
 const ALLOW_COLD_RELAY = process.env.ALLOW_COLD_RELAY === '1';
@@ -137,13 +138,24 @@ function pruneMap(map, windowMs, now) {
   }
 }
 
-function checkWindowLimit(map, key, limit, windowMs) {
+function isWindowOverLimit(map, key, limit, windowMs) {
   const now = Date.now();
   pruneMap(map, windowMs, now);
   const list = (map.get(key) || []).filter((t) => now - t < windowMs);
-  if (list.length >= limit) return false;
+  return list.length >= limit;
+}
+
+function recordWindowHit(map, key, windowMs) {
+  const now = Date.now();
+  pruneMap(map, windowMs, now);
+  const list = (map.get(key) || []).filter((t) => now - t < windowMs);
   list.push(now);
   map.set(key, list);
+}
+
+function checkWindowLimit(map, key, limit, windowMs) {
+  if (isWindowOverLimit(map, key, limit, windowMs)) return false;
+  recordWindowHit(map, key, windowMs);
   return true;
 }
 
@@ -330,13 +342,15 @@ const server = http.createServer(async (req, res) => {
       }
 
       let tokenIdStr = null;
+      let acquiredFlight = false;
       try {
         const raw = await readBody(req);
         const body = JSON.parse(raw);
         const encoded = encodeAction(body);
         tokenIdStr = encoded.tokenIdStr;
 
-        if (!checkWindowLimit(tokenHits, tokenIdStr, 4, 60 * 60 * 1000)) {
+        // Read-only quota check pre-auth so unauthenticated junk cannot grief a victim's tokenId quota
+        if (isWindowOverLimit(tokenHits, tokenIdStr, 4, 60 * 60 * 1000)) {
           return sendJson(res, 429, { error: 'Per-position relay quota exceeded (4/hour). Submit directly via wallet.' });
         }
 
@@ -344,6 +358,7 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 409, { error: 'A relay for this tokenId is already in flight.' });
         }
         inFlightTokens.add(tokenIdStr);
+        acquiredFlight = true;
 
         const result = await enqueueSend(async () => {
           refreshDailyBudget();
@@ -375,12 +390,16 @@ const server = http.createServer(async (req, res) => {
               functionName: 'harvest',
               data: sim.data || '0x',
             });
-            if (payout0 === 0n && payout1 === 0n) {
-              throw Object.assign(new Error('No uncollected fees accrued for this harvest; sponsored relay skipped.'), {
-                httpStatus: 400,
-              });
+            if (payout0 < MIN_HARVEST_PAYOUT_RAW && payout1 < MIN_HARVEST_PAYOUT_RAW) {
+              throw Object.assign(
+                new Error(`Accrued harvest payout below minimum sponsored threshold (${MIN_HARVEST_PAYOUT_RAW.toString()} raw units).`),
+                { httpStatus: 400 },
+              );
             }
           }
+
+          // Count per-position quota only AFTER cryptographic PQ signature simulation succeeds
+          recordWindowHit(tokenHits, tokenIdStr, 60 * 60 * 1000);
 
           const gas = await publicClient.estimateGas({
             account: relayerAccount.address,
@@ -424,7 +443,7 @@ const server = http.createServer(async (req, res) => {
         const status = Number(err?.httpStatus) || 400;
         return sendJson(res, status, { error: err?.shortMessage || err?.message || 'Relay failed' });
       } finally {
-        if (tokenIdStr !== null) inFlightTokens.delete(tokenIdStr);
+        if (acquiredFlight && tokenIdStr !== null) inFlightTokens.delete(tokenIdStr);
       }
     }
 

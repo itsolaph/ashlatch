@@ -1077,7 +1077,11 @@ export function Workspace({ activeTab, onTabChange, account, onConnectWallet, co
                   <label className="text-[12px] font-medium text-[#5F6672]">Action</label>
                   <select
                     value={opsAction}
-                    onChange={(e) => setOpsAction(e.target.value as typeof opsAction)}
+                    onChange={(e) => {
+                      const next = e.target.value as typeof opsAction;
+                      setOpsAction(next);
+                      setSubmitMode(next === 'harvest' ? 'relayer' : 'wallet');
+                    }}
                     className="weir-well mt-1.5 w-full px-3.5 py-2.5 text-[13px] text-[#0F1115] outline-none"
                   >
                     <option value="harvest">Harvest fees (ML-DSA-65)</option>
@@ -1153,7 +1157,7 @@ export function Workspace({ activeTab, onTabChange, account, onConnectWallet, co
                     }`}
                   >
                     <div className="font-semibold">Gasless Relayer</div>
-                    <div className="mt-0.5 text-[11px] text-[#6B7280]">Zero OKB needed · /api/relay</div>
+                    <div className="mt-0.5 text-[11px] text-[#6B7280]">Fee-bearing harvest · /api/relay</div>
                   </button>
                   <button
                     type="button"
