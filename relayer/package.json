@@ -1,0 +1,12 @@
+{
+  "name": "ashlatch-relayer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "viem": "^2.45.0"
+  }
+}
