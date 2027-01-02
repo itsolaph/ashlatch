@@ -5,11 +5,7 @@
 [functions]
   node_bundler = "esbuild"
 
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/api/:splat"
-  status = 200
-  force = true
+# api.mjs owns /api/* via config.path. Its default function URL is disabled.
 
 [[redirects]]
   from = "/*"
